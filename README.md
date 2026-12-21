@@ -40,6 +40,8 @@
 - [`@fetch-doctor/react`](https://www.npmjs.com/package/@fetch-doctor/react) — React 19 Lifecycle Hooks & Diagnostic Observers
 - [`@fetch-doctor/shared`](https://www.npmjs.com/package/@fetch-doctor/shared) — Shared Types, Formatters & CDP Audit Utilities
 
+> **Version note:** the published packages are **0.0.x** — pre-1.0, API may change. They declare **no external runtime dependency** (workspace-internal only).
+
 ---
 
 ## What is Fetch Doctor?
