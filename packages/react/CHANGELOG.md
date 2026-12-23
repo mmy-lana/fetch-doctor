@@ -1,5 +1,14 @@
 # @fetch-doctor/react
 
+## 0.0.5
+
+### Patch Changes
+
+- 2196f25: Add package README files for npm (documentation/metadata only; no runtime code changes).
+- Updated dependencies [2196f25]
+  - @fetch-doctor/core@0.0.5
+  - @fetch-doctor/shared@0.0.5
+
 ## 0.0.4
 
 ### Patch Changes
