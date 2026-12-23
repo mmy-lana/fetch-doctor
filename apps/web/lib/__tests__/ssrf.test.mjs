@@ -2,10 +2,12 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
+  checkScanAccess,
   isBlockedIPv4,
   isBlockedIPv6,
   isBlockedAddress,
   isPublicHost,
+  isScanConfigured,
   tokenMatches,
 } from '../ssrf-guard.ts';
 
@@ -149,5 +151,31 @@ describe('tokenMatches — constant-time comparison', () => {
 
   test('handles very different lengths without throwing (digests are equal length)', () => {
     assert.equal(tokenMatches('x', 'x'.repeat(4096)), false);
+  });
+});
+
+describe('checkScanAccess — fail-closed scanner gate', () => {
+  test('disabled when SCAN_TOKEN is unset, empty, or whitespace', () => {
+    for (const configured of [undefined, '', '   ']) {
+      const decision = checkScanAccess(configured, 'anything');
+      assert.equal(decision.ok, false);
+      assert.equal(decision.ok ? undefined : decision.status, 503);
+    }
+    assert.equal(isScanConfigured(undefined), false);
+    assert.equal(isScanConfigured('   '), false);
+  });
+
+  test('rejects missing or wrong x-scan-token when configured', () => {
+    for (const provided of [undefined, '', 'wrong-token']) {
+      const decision = checkScanAccess('configured-token', provided);
+      assert.equal(decision.ok, false);
+      assert.equal(decision.ok ? undefined : decision.status, 401);
+    }
+    assert.equal(isScanConfigured('configured-token'), true);
+  });
+
+  test('authorizes only a matching token', () => {
+    assert.deepEqual(checkScanAccess('configured-token', 'configured-token'), { ok: true });
+    assert.deepEqual(checkScanAccess(' configured-token ', 'configured-token'), { ok: true });
   });
 });

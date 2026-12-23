@@ -196,18 +196,18 @@ pnpm dev
 | Variable | Component | Purpose |
 | --- | --- | --- |
 | `CHROME_PATH` | `apps/web` scanner | Absolute path to a local Chrome/Chromium binary used for scans. Honored in every mode; on Linux serverless hosts the bundled `@sparticuz/chromium` binary is used when unset. |
-| `SCAN_TOKEN` | `apps/web` scanner | When set, `POST /api/scan` requires a matching `x-scan-token` request header. Use it to protect public deployments. |
+| `SCAN_TOKEN` | `apps/web` scanner | **Required to enable scanning.** When set, `POST /api/scan` requires a matching `x-scan-token` request header (the UI asks for it per request and never embeds it). When unset, scanning is disabled: `POST /api/scan` returns `503` and the home page shows a disabled notice. |
 | `DISABLE_FETCH_DOCTOR_NOTICE` | `@fetch-doctor/core` install | Set to any value to suppress the postinstall banner (also suppressed by `CI=true`, `SILENT=true`, or `NODE_ENV=production`). |
 
 ## Web Scanner Usage Policy & Troubleshooting
 
-**Usage policy.** The scanner navigates a headless browser to the URL you submit. Only scan sites you own or are explicitly authorized to test. The API enforces baseline abuse controls: it rejects loopback, private, link-local, and cloud-metadata targets (checked at submission and again for every redirect and sub-resource), rate-limits to 5 scans per minute per client, and caps concurrent scans at 2. Set `SCAN_TOKEN` to require authentication.
+**Usage policy.** The scanner navigates a headless browser to the URL you submit. Only scan sites you own or are explicitly authorized to test. Scanning is **fail-closed**: `SCAN_TOKEN` must be configured server-side and every scan request must present it in `x-scan-token`; without it `/api/scan` is disabled. The in-process rate limits (5 scans per minute per client, 2 concurrent) are best-effort per instance, not a distributed limiter — use a token-protected or private deployment for any public-facing setup. The API also rejects loopback, private, link-local, and cloud-metadata targets (checked at submission and again for every redirect and sub-resource).
 
 **Troubleshooting.**
 
 - `No Chromium executable found for this platform` — set `CHROME_PATH` to a local Chrome/Chromium binary (needed on macOS/Windows and on Linux outside serverless).
 - `Failed to scan target URL` — the server logs contain the failure detail next to the returned `incidentId`; error details are never returned to the client.
-- HTTP `429` / `503` — rate limit reached or the scanner is busy; retry shortly.
+- HTTP `429` / `503` — rate limit reached or the scanner is busy, or (when `SCAN_TOKEN` is unset) public scanning is disabled; retry shortly or configure the token.
 - HTTP `400` "Target host is not allowed" — the target resolves to a blocked (internal) address.
 
 > **Production note:** the diagnostic overlay is a development tool and is

@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { randomUUID } from 'node:crypto';
 import {
+  checkScanAccess,
+  isScanConfigured,
   isBlockedAddress,
   isPublicHost,
-  tokenMatches,
 } from '../../../lib/ssrf-guard';
 import puppeteer from 'puppeteer-core';
 import chromium from '@sparticuz/chromium';
@@ -23,7 +24,8 @@ const MAX_TIMEOUT_MS = 45000;
 const DEFAULT_TIMEOUT_MS = 15000;
 
 // Best-effort abuse controls. This state is per serverless instance; it is not
-// a distributed rate limiter. Set SCAN_TOKEN to require authentication.
+// a distributed rate limiter. Scanning is fail-closed: SCAN_TOKEN must be set
+// server-side and supplied in x-scan-token, otherwise the route stays disabled.
 const RATE_WINDOW_MS = 60_000;
 const RATE_MAX_SCANS_PER_WINDOW = 5;
 const MAX_CONCURRENT_SCANS = 2;
@@ -58,13 +60,17 @@ function hostChromePath(): string {
   return '';
 }
 
+export function GET() {
+  return NextResponse.json({ enabled: isScanConfigured(process.env.SCAN_TOKEN) });
+}
+
 export async function POST(request: NextRequest) {
-  const scanToken = process.env.SCAN_TOKEN;
-  if (scanToken) {
-    const provided = request.headers.get('x-scan-token') ?? '';
-    if (!tokenMatches(provided, scanToken)) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
+  const access = checkScanAccess(
+    process.env.SCAN_TOKEN,
+    request.headers.get('x-scan-token') ?? undefined,
+  );
+  if (!access.ok) {
+    return NextResponse.json({ error: access.error }, { status: access.status });
   }
 
   const key = clientKey(request);

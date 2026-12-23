@@ -12,10 +12,27 @@ const SCAN_STEPS = [
 
 export default function Home() {
   const [url, setUrl] = useState('');
+  const [accessToken, setAccessToken] = useState('');
+  const [scanEnabled, setScanEnabled] = useState<boolean | null>(null);
   const [loading, setLoading] = useState(false);
   const [scanStepIndex, setScanStepIndex] = useState(0);
   const [result, setResult] = useState<PuppeteerAuditResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/scan')
+      .then((res) => res.json())
+      .then((data: { enabled?: unknown }) => {
+        if (!cancelled) setScanEnabled(Boolean(data.enabled));
+      })
+      .catch(() => {
+        if (!cancelled) setScanEnabled(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (!loading) {
@@ -30,9 +47,18 @@ export default function Home() {
 
   const handleScan = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (scanEnabled === false) {
+      setError('Public scanning is disabled on this deployment.');
+      return;
+    }
     const trimmedUrl = url.trim();
     if (!trimmedUrl) {
       setError('Please enter a valid target URL (e.g. https://example.com)');
+      return;
+    }
+    const trimmedToken = accessToken.trim();
+    if (!trimmedToken) {
+      setError('Enter the scan access token configured on the server.');
       return;
     }
 
@@ -43,7 +69,7 @@ export default function Home() {
     try {
       const res = await fetch('/api/scan', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'x-scan-token': trimmedToken },
         body: JSON.stringify({ url }),
       });
 
@@ -133,25 +159,50 @@ export default function Home() {
           </div>
         </header>
 
-        <form onSubmit={handleScan} className="flex flex-col sm:flex-row gap-2.5">
-          <input
-            type="url"
-            required
-            autoComplete="off"
-            aria-label="Target URL to audit"
-            placeholder="https://example.com"
-            value={url}
-            onChange={(e) => setUrl(e.target.value)}
-            className="flex-1 px-3.5 py-2.5 bg-zinc-900/70 border border-zinc-800 rounded-lg text-sm font-mono text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-zinc-500 transition-colors"
-          />
-          <button
-            type="submit"
-            disabled={loading}
-            className="px-4 py-2.5 bg-zinc-100 hover:bg-white active:bg-zinc-200 text-zinc-950 font-medium rounded-lg text-sm transition-colors disabled:opacity-40 disabled:cursor-not-allowed shrink-0 flex items-center justify-center gap-2"
-          >
-            {loading ? 'Auditing Traffic...' : 'Run Diagnostics'}
-          </button>
-        </form>
+        {scanEnabled === null && (
+          <div role="status" className="p-3.5 bg-zinc-900/50 border border-zinc-800/80 rounded-lg text-xs text-zinc-400 font-mono">
+            Checking scanner availability…
+          </div>
+        )}
+
+        {scanEnabled === false && (
+          <div role="status" className="p-3.5 bg-zinc-900/50 border border-zinc-800/80 rounded-lg text-xs text-zinc-300">
+            Public scanning is disabled on this deployment. Configure <code className="font-mono text-zinc-100">SCAN_TOKEN</code> server-side
+            to enable token-protected scans (the token is requested per request, never embedded), or run the scanner locally.
+          </div>
+        )}
+
+        {scanEnabled === true && (
+          <form onSubmit={handleScan} className="flex flex-col sm:flex-row gap-2.5">
+            <input
+              type="url"
+              required
+              autoComplete="off"
+              aria-label="Target URL to audit"
+              placeholder="https://example.com"
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+              className="flex-1 px-3.5 py-2.5 bg-zinc-900/70 border border-zinc-800 rounded-lg text-sm font-mono text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-zinc-500 transition-colors"
+            />
+            <input
+              type="password"
+              required
+              autoComplete="off"
+              aria-label="Scan access token"
+              placeholder="Scan access token"
+              value={accessToken}
+              onChange={(e) => setAccessToken(e.target.value)}
+              className="sm:w-52 px-3.5 py-2.5 bg-zinc-900/70 border border-zinc-800 rounded-lg text-sm font-mono text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-zinc-500 transition-colors"
+            />
+            <button
+              type="submit"
+              disabled={loading}
+              className="px-4 py-2.5 bg-zinc-100 hover:bg-white active:bg-zinc-200 text-zinc-950 font-medium rounded-lg text-sm transition-colors disabled:opacity-40 disabled:cursor-not-allowed shrink-0 flex items-center justify-center gap-2"
+            >
+              {loading ? 'Auditing Traffic...' : 'Run Diagnostics'}
+            </button>
+          </form>
+        )}
 
         {loading && (
           <div className="p-3.5 bg-zinc-900/50 border border-zinc-800/80 rounded-lg flex items-center gap-3 text-xs text-zinc-300 font-mono">

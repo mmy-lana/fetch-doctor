@@ -81,3 +81,35 @@ export function tokenMatches(provided: string, expected: string): boolean {
   const b = createHash('sha256').update(expected).digest();
   return timingSafeEqual(a, b);
 }
+
+/** True only when an operator has configured a non-empty SCAN_TOKEN server-side. */
+export function isScanConfigured(configuredToken: string | undefined): boolean {
+  return typeof configuredToken === 'string' && configuredToken.trim().length > 0;
+}
+
+export type ScanAccessDecision =
+  | { ok: true }
+  | { ok: false; status: 401 | 503; error: string };
+
+/**
+ * Fail-closed gate for POST /api/scan. Scanning is disabled unless SCAN_TOKEN is
+ * configured server-side; when configured, a matching x-scan-token header is
+ * required. The token is never sent to the browser by the server.
+ */
+export function checkScanAccess(
+  configuredToken: string | undefined,
+  providedToken: string | undefined,
+): ScanAccessDecision {
+  const expected = configuredToken?.trim() ?? '';
+  if (!expected) {
+    return {
+      ok: false,
+      status: 503,
+      error: 'Scanning is disabled on this deployment (SCAN_TOKEN is not configured)',
+    };
+  }
+  if (!providedToken || !tokenMatches(providedToken, expected)) {
+    return { ok: false, status: 401, error: 'Unauthorized' };
+  }
+  return { ok: true };
+}

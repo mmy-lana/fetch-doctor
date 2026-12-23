@@ -6,7 +6,7 @@
     "build": "turbo build",
     "dev": "turbo dev",
     "lint": "turbo lint",
-    "test": "node --test \"packages/*/src/__tests__/*.test.mjs\"",
+    "test": "node --test \"packages/*/src/__tests__/*.test.mjs\" apps/web/lib/__tests__/ssrf.test.mjs",
     "clean": "turbo clean",
     "changeset": "changeset"
   },
