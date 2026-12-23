@@ -45,6 +45,31 @@ jobs:
       # (id-token: write) and npm publishes via trusted publishing. Each of the
       # three @fetch-doctor packages must have a GitHub Actions trusted publisher
       # configured on npmjs.com for this repository and workflow filename.
+      - name: Diagnose npm trusted-publishing exchange
+        run: |
+          node - <<'NODE'
+          (async () => {
+            if (!process.env.ACTIONS_ID_TOKEN_REQUEST_URL || !process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN) {
+              console.log('github oidc env: missing');
+              return;
+            }
+            const url = new URL(process.env.ACTIONS_ID_TOKEN_REQUEST_URL);
+            url.searchParams.append('audience', 'npm:registry.npmjs.org');
+            const gh = await fetch(url, { headers: { Accept: 'application/json', Authorization: `Bearer ${process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN}` } });
+            console.log('github oidc status:', gh.status);
+            if (!gh.ok) return;
+            const { value } = await gh.json();
+            for (const name of ['@fetch-doctor/shared', '@fetch-doctor/react', '@fetch-doctor/core']) {
+              const r = await fetch(`https://registry.npmjs.org/-/npm/v1/oidc/token/exchange/package/${encodeURIComponent(name)}`, {
+                method: 'POST',
+                headers: { Authorization: `Bearer ${value}` },
+              });
+              if (r.ok) console.log(`${name}: exchange ok`);
+              else console.log(`${name}: exchange status ${r.status} - ${(await r.text()).replace(/\s+/g, ' ').slice(0, 400)}`);
+            }
+          })().catch((e) => { console.error('diagnose failed:', e.message); });
+          NODE
+
       - name: Create Release Pull Request or Publish to npm
         id: changesets
         uses: changesets/action@a45c4d594aa4e2c509dc14a9f2b3b67ba3780d0d # v1.9.0
