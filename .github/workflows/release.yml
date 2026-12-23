@@ -59,6 +59,16 @@ jobs:
             console.log('github oidc status:', gh.status);
             if (!gh.ok) return;
             const { value } = await gh.json();
+            const claims = JSON.parse(Buffer.from(value.split('.')[1], 'base64url').toString());
+            console.log('oidc claims:', JSON.stringify({
+              repository: claims.repository,
+              repository_owner: claims.repository_owner,
+              workflow_ref: claims.workflow_ref,
+              job_workflow_ref: claims.job_workflow_ref,
+              ref: claims.ref,
+              environment: claims.environment,
+              event_name: claims.event_name,
+            }));
             for (const name of ['@fetch-doctor/shared', '@fetch-doctor/react', '@fetch-doctor/core']) {
               const r = await fetch(`https://registry.npmjs.org/-/npm/v1/oidc/token/exchange/package/${encodeURIComponent(name)}`, {
                 method: 'POST',
